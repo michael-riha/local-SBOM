@@ -1,0 +1,8 @@
+syny-reports/**
+!syny-reports/.gitkeep
+!syny-reports/vulnerabilities
+!syny-reports/vulnerabilities/.gitkeep
+
+
+trivy-reports/**
+!trivy-reports/.gitkeep

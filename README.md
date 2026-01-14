@@ -3,7 +3,7 @@
 
 This is yet a starting point for generating Software Bill of Materials (SBOM) and performing vulnerability scans using Docker locally
 
-## Build the simple POC image
+## (Build the simple POC image `sbom-test-image:latest`)[./compose.yaml#L4]
 
 `docker compose build`
 
