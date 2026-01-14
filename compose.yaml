@@ -1,0 +1,62 @@
+services:
+  # 1) The container you want to scan - runs in all profiles
+  app:
+    build: 
+      context: .
+      tags:
+      - "sbom-test-image:latest"
+    container_name: target
+    command: tail -f /dev/null   # keep it alive so Syny can inspect it
+    profiles: ["default", "trivy", "syft-scan", "grype-report"]  # Include all profiles you'll use
+
+  # 2) Syft scanner
+  syft:
+    image: anchore/syft:latest
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./syny-reports:/sbom-output # output file
+    # depends_on:
+    #   - app
+    profiles: ["syft-scan"]  # run only under syft profile
+    command: scan docker:sbom-test-image:latest --output cyclonedx-json=/sbom-output/sbom.json
+    # command: scan docker:miriha/obs-studio-containerd:latest-amd64 --output cyclonedx-json=/sbom-output/sbom.json
+    
+
+  # Grype for vulnerability scanning based on SBOM
+  grype:
+    image: anchore/grype:latest
+    volumes:
+      - ./syny-reports/sbom.json:/in/sbom.json:ro
+      - ./syny-reports/vulnerabilities:/in/vulnerabilities/
+    # depends_on:
+    #   - syft
+    profiles: ["grype-report"]  # run as part of syft profile
+    # command: ["sbom:/in/sbom.json", "--output", "table"]
+    command: ["sbom:/in/sbom.json", "--output", "cyclonedx=/in/vulnerabilities/cyclonedx.json"]
+  
+  # 3) Trivy: SBOM + vulnerability scan of the LOCAL image
+  trivy:
+    image: aquasec/trivy:latest
+    depends_on: [app]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - trivy-cache:/root/.cache
+      - ./trivy-reports:/out
+    profiles: ["trivy"]  # run only under trivy profile
+    command:
+      - "image"
+      - "--output"
+      - "/out/trivy.json"
+      - "--format"
+      - "cyclonedx"
+      - "--severity"
+      - "CRITICAL,HIGH"
+      - "--scanners"
+      - "vuln"
+      - "--ignore-unfixed"
+      - "--exit-code"
+      - "0"
+      - "sbom-test-image:latest"
+
+volumes:
+  trivy-cache:
